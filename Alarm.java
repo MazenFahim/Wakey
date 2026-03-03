@@ -107,20 +107,69 @@ public class Alarm {
 
     public static boolean addAlarm(String input) {
         DateTimeFormatter[] formatters = {
+                // ── 12-hour with colon  e.g. 7:30 AM / 7:30 am / 7:30 a.m. ──
                 DateTimeFormatter.ofPattern("h:mm a"),
-                DateTimeFormatter.ofPattern("h a"),
-                DateTimeFormatter.ofPattern("ha"),
+                DateTimeFormatter.ofPattern("h:mm"), // 7:30  (assumed AM for <12, PM for ≥12 via H:mm below)
+                DateTimeFormatter.ofPattern("hh:mm a"), // 07:30 AM
+
+                // ── 12-hour with period  e.g. 7.30AM ─────────────────────────
                 DateTimeFormatter.ofPattern("h.mm a"),
                 DateTimeFormatter.ofPattern("h.mma"),
+                DateTimeFormatter.ofPattern("h.mm"),
+
+                // ── 12-hour with space  e.g. 7 30 AM ─────────────────────────
                 DateTimeFormatter.ofPattern("h mm a"),
-                DateTimeFormatter.ofPattern("H mm"),
+                DateTimeFormatter.ofPattern("h mm"),
+
+                // ── 12-hour hour-only  e.g. 7AM / 7 AM / 7am ─────────────────
+                DateTimeFormatter.ofPattern("h a"),
+                DateTimeFormatter.ofPattern("ha"),
+                DateTimeFormatter.ofPattern("hha"),            // 07AM
+                DateTimeFormatter.ofPattern("hh a"),           // 07 AM
+
+                // ── 12-hour with seconds  e.g. 7:30:00 AM ────────────────────
+                DateTimeFormatter.ofPattern("h:mm:ss a"),
+
+                // ── 24-hour with colon  e.g. 14:30 / 07:30 ──────────────────
                 DateTimeFormatter.ofPattern("H:mm"),
-                DateTimeFormatter.ofPattern("H")
+                DateTimeFormatter.ofPattern("HH:mm"),          // 07:30
+                DateTimeFormatter.ofPattern("H:mm:ss"),        // 14:30:00
+
+                // ── 24-hour with period  e.g. 14.30 ──────────────────────────
+                DateTimeFormatter.ofPattern("H.mm"),
+                DateTimeFormatter.ofPattern("HH.mm"),
+
+                // ── 24-hour with space  e.g. 14 30 ───────────────────────────
+                DateTimeFormatter.ofPattern("H mm"),
+                DateTimeFormatter.ofPattern("HH mm"),
+
+                // ── 24-hour hour-only  e.g. 14 / 7 ──────────────────────────
+                DateTimeFormatter.ofPattern("H"),
+                DateTimeFormatter.ofPattern("HH"),
+
+                // ── Compact no-separator  e.g. 730AM → normalised by pre-processing above ──
+                DateTimeFormatter.ofPattern("HHmm"),           // 1430
+                DateTimeFormatter.ofPattern("Hmm"),            // 730 (24h)
         };
+        // ── Pre-process: normalise the raw string ─────────────────────────────
+        // Collapse multiple spaces, strip dots from a.m./p.m., trim
+        String cleaned = input.trim()
+                .toUpperCase()
+                .replaceAll("A\\.M\\.?", "AM")
+                .replaceAll("P\\.M\\.?", "PM")
+                .replaceAll("\\s+", " ");
+
+        // Expand compact digits-then-meridiem with no colon: 730AM → 7:30 AM
+        // Matches: 1-4 digits immediately followed by AM or PM
+        cleaned = cleaned.replaceAll("^(\\d{1,2})(\\d{2})(AM|PM)$", "$1:$2 $3");
+        // Compact 24-h four digits with no separator: 1430 → 14:30
+        cleaned = cleaned.replaceAll("^(\\d{2})(\\d{2})$", "$1:$2");
+
         LocalTime time = null;
+        String input2 = cleaned; // effectively final for the loop
         for (DateTimeFormatter formatter : formatters) {
             try {
-                time = LocalTime.parse(input.toUpperCase(), formatter);
+                time = LocalTime.parse(input2, formatter);
                 break;
             } catch (Exception ignored) {}
         }
